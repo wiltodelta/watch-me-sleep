@@ -18,7 +18,9 @@ Animating the height change is an open HIG gap: with `sizingOptions` left on, Au
 
 `NSPanel.configureAsStatusPanel()`, shared by the dropdown and the sleep warning, sets `isFloatingPanel` before `level`: the setter resets the level to `.floating`, which silently dropped the panel from `.statusBar` (25) to 3, under any other floating window.
 
-The hosted content has a nearly opaque `windowBackgroundColor` backing. Glass
+The hosted content has a nearly opaque `windowBackgroundColor` backing.
+`MenuBarPanelController` and `PanelHostController` accept `contentBackgroundOpacity`,
+defaulting to 0.96; both panels in this app use that default. Glass
 tint alone does not bound text contrast in the never-key sleep warning. Keep
 the material outside the measured SwiftUI tree, and verify both panels over
 black, gray and white backdrops after changing either backing or text colors.

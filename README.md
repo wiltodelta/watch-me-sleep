@@ -16,6 +16,7 @@ after I've fallen asleep.
 [**Download the latest release**](https://github.com/wiltodelta/watch-me-sleep/releases/latest)
  · macOS 15+ · Apple silicon
  · [Website](https://wiltodelta.com/projects/watch-me-sleep/)
+ · by [Victor Kuznetsov](https://wiltodelta.com/)
 
 [![Build](https://github.com/wiltodelta/watch-me-sleep/actions/workflows/build.yml/badge.svg)](https://github.com/wiltodelta/watch-me-sleep/actions/workflows/build.yml)
 
