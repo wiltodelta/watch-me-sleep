@@ -38,6 +38,20 @@ ad hoc. Their source is the 1Password item "Apple Developer ID: Victor
 Kuznetsov (K2GT9Q4S6U)" (Private vault), which also holds the restore commands
 and the Sparkle key; the Developer ID certificate expires on 2031-09-17.
 
+## Homebrew
+
+Before the first automated bump, publish
+[`Casks/watch-me-sleep.rb`](https://github.com/wiltodelta/homebrew-tap/blob/main/Casks/watch-me-sleep.rb)
+and add a dedicated write-enabled SSH deploy key to that tap. Store its private
+half as the `HOMEBREW_TAP_DEPLOY_KEY` Actions secret in this app's repository.
+
+After the tag build publishes the release, the `homebrew` job updates the
+cask's version and SHA-256 using the notarized ZIP from that build. The cask
+derives the download URL from the version. Sparkle handles in-app updates.
+
+If the job fails, check the key and the tap, then rerun the failed job on
+the same workflow run. It skips an identical cask or a newer version.
+
 ## Sparkle
 
 `Updater` (the same file as translate-like-me's and rota's) runs `SPUStandardUpdaterController`
@@ -74,3 +88,6 @@ gh release download vX.Y.Z -p "*.zip" -D /tmp/asset-check && \
   spctl -a -vv "/tmp/asset-check/app/Watch Me Sleep.app" && \
   xcrun stapler validate "/tmp/asset-check/app/Watch Me Sleep.app"
 ```
+
+Compare the cask's version with the tag without its leading `v` and its
+`sha256` with `shasum -a 256 /tmp/asset-check/*.zip`.

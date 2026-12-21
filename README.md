@@ -6,14 +6,18 @@ I have a bad habit of falling asleep to TV shows on my laptop. The show keeps
 playing, and my wife ends up having to turn it off for me.
 
 I couldn't find a Mac sleep timer that worked the way I wanted. Maybe I just
-missed the right one. So I built a small menu bar app that lets the laptop go
-to sleep on its own, with an automatic night watch and optional camera checks
-for closed eyes. There's a manual timer too.
+missed the right one. So I built a small menu bar app.
+
+Set a timer by hand and your Mac goes to sleep when it runs out. You don't
+need camera access. If you'd rather skip setting a timer each night, choose
+your bedtime and let the night watch start one when your Mac sits idle.
+While a show is playing, it can also check for closed eyes. That's optional,
+and the images stay on your Mac.
 
 I want to sleep better, without leaving my wife to take care of the laptop
 after I've fallen asleep.
 
-[**Download the latest release**](https://github.com/wiltodelta/watch-me-sleep/releases/latest)
+[**Install with Homebrew**](#install) · [**Download the ZIP**](https://github.com/wiltodelta/watch-me-sleep/releases/latest)
  · macOS 15+ · Apple silicon
  · [Website](https://wiltodelta.com/projects/watch-me-sleep/)
  · by [Victor Kuznetsov](https://wiltodelta.com/)
@@ -90,12 +94,19 @@ Requires **macOS 15 or later** and **Apple silicon**. Intel Macs are not
 supported. The interface follows your system's appearance, with Liquid Glass
 on macOS 26 and later.
 
-1. [Download the latest release](https://github.com/wiltodelta/watch-me-sleep/releases/latest)
-   and unzip it.
-2. Move **Watch Me Sleep.app** to **Applications** and open it.
-3. Click the moon in the menu bar and open **Settings…**. Choose your bedtime
-   and whether to use the camera. Turn on **Launch at login** if you want the
-   app ready each night.
+Install with Homebrew from [my tap](https://github.com/wiltodelta/homebrew-tap).
+
+```bash
+brew install --cask wiltodelta/tap/watch-me-sleep
+```
+
+Or [download the ZIP from the latest release](https://github.com/wiltodelta/watch-me-sleep/releases/latest),
+unzip it and move **Watch Me Sleep.app** to **Applications**.
+
+Open **Watch Me Sleep**, click the moon in the menu bar, pick a duration
+and click **Start Timer**. To use the night watch, open **Settings…** and
+choose your bedtime. You can enable **Use the camera** there if you want
+closed-eye checks. Turn on **Launch at login** to have the app ready each night.
 
 Release builds are signed with a Developer ID and notarized by Apple.
 Updates use Sparkle: the app checks daily and installs a new version when

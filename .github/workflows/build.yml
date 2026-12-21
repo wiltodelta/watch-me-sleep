@@ -73,6 +73,8 @@ jobs:
     runs-on: macos-26
     permissions:
       contents: write
+    outputs:
+      zip-sha256: ${{ steps.checksum.outputs.sha256 }}
     
     steps:
     - name: Checkout code
@@ -236,6 +238,14 @@ jobs:
         path: Watch-Me-Sleep-v*-macOS.zip
         retention-days: 30
     
+    - name: Hash the notarized ZIP (on tag)
+      id: checksum
+      if: startsWith(github.ref, 'refs/tags/v')
+      run: |
+        set -eo pipefail
+        shasum -a 256 "Watch-Me-Sleep-$GITHUB_REF_NAME-macOS.zip" |
+          awk '{print "sha256=" $1}' >> "$GITHUB_OUTPUT"
+
     - name: Create Release (on tag)
       if: startsWith(github.ref, 'refs/tags/v')
       uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
@@ -254,3 +264,56 @@ jobs:
       if: always() && startsWith(github.ref, 'refs/tags/v')
       run: security delete-keychain "$SIGNING_KEYCHAIN" || true
 
+  homebrew:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    # Without the key, checkout would fall back to GITHUB_TOKEN and fail only at
+    # the push; say why up front.
+    - name: Check the tap deploy key
+      env:
+        TAP_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+      run: |
+        [ -n "$TAP_KEY" ] ||
+          { echo "::error::HOMEBREW_TAP_DEPLOY_KEY is not set; the cask still points at the previous release"; exit 1; }
+
+    - name: Checkout the tap
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        repository: wiltodelta/homebrew-tap
+        ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+
+    - name: Bump the cask
+      env:
+        SHA: ${{ needs.build.outputs.zip-sha256 }}
+      run: |
+        set -euo pipefail
+        VERSION="${GITHUB_REF_NAME#v}"
+        [[ "$SHA" =~ ^[0-9a-f]{64}$ ]] ||
+          { echo "::error::Invalid release ZIP checksum"; exit 1; }
+        C=Casks/watch-me-sleep.rb
+        current=$(sed -nE 's/^  version "([^"]+)"$/\1/p' "$C")
+        [[ "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+          { echo "::error::Invalid cask version"; exit 1; }
+        if [[ "$(printf '%s\n' "$current" "$VERSION" | sort -V | tail -1)" != "$VERSION" ]]; then
+          echo "Skipping older release $VERSION. The tap has $current."
+          exit 0
+        fi
+        VERSION="$VERSION" perl -pi -e '
+          s/^  version "[^"]+"$/  version "$ENV{VERSION}"/;
+          s/^  sha256 "[^"]+"$/  sha256 "$ENV{SHA}"/;
+        ' "$C"
+        grep -Fxq "  version \"$VERSION\"" "$C"
+        grep -Fxq "  sha256 \"$SHA\"" "$C"
+        if git diff --quiet -- "$C"; then
+          echo "Cask already current"
+          exit 0
+        fi
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git add "$C"
+        git commit -m "watch-me-sleep $VERSION"
+        git push

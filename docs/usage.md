@@ -119,8 +119,9 @@ Automatic checks can be turned off in Settings.
 
 ## Uninstall
 
-Quit the app from its panel, then move **Watch Me Sleep.app** to
-the Trash. To remove its settings too:
+Quit the app from its panel. If you installed it with Homebrew, run
+`brew uninstall --cask watch-me-sleep`. Otherwise, move **Watch Me Sleep.app**
+to the Trash. To remove its settings too:
 
 ```bash
 defaults delete com.wiltodelta.watchmesleep
