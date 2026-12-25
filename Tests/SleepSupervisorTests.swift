@@ -133,10 +133,23 @@ final class SleepSupervisorTests: SleepSupervisorTestCase {
         supervisor.isEnabled = false
         idleFor(minutes: 1)
         XCTAssertEqual(supervisor.statusTitle, "Night watch is off")
+        supervisor.observeTimer()
+        timer.startTimer(hours: 1)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(supervisor.statusTitle, "Sleep timer running", "A timer runs with the night watch off too")
+        timer.stopTimer()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        XCTAssertEqual(supervisor.statusTitle, "Night watch is off")
         supervisor.isEnabled = true
         timer.startTimer(hours: 1)
         idleFor(minutes: 1)
         XCTAssertEqual(supervisor.statusTitle, "Sleep timer running")
+    }
+
+    func testTheTextsLeaveOutMusicWhenSoundKeepsPlaying() {
+        XCTAssertEqual(supervisor.watchedMedia, "a film or music")
+        supervisor.keepsSoundPlaying = true
+        XCTAssertEqual(supervisor.watchedMedia, "a film")
     }
 
     func testEqualTimesMakeNoBedtime() {

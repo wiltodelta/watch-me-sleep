@@ -4,9 +4,9 @@ import AppKit
 /// The panel's first row: what the night watch is doing right now, in words.
 struct NightWatchStatusView: View {
     @ObservedObject private var supervisor = SleepSupervisor.shared
-    /// Passed in by the panel, which observes the timer anyway: observing it
-    /// here would redraw this row on every second's tick.
-    var timerStopsOnInput = false
+    /// The timer's sentence, passed in by the panel, which observes the timer
+    /// anyway: observing it here would redraw this row on every second's tick.
+    let timerDetail: String
 
     var body: some View {
         let isOff = supervisor.status == .off
@@ -17,7 +17,7 @@ struct NightWatchStatusView: View {
                     Circle().fill(tint.opacity(isOff ? 0.08 : 0.16))
                     Image(systemName: icon)
                         .font(.title2)
-                        .foregroundStyle(isOff ? Color.secondaryText : tint)
+                        .foregroundStyle(isOff ? Color.panelSecondaryText : tint)
                 }
                 .frame(width: 44, height: 44)
                 .accessibilityHidden(true)
@@ -26,7 +26,7 @@ struct NightWatchStatusView: View {
                         .font(.title3.weight(.semibold))
                     Text(detail)
                         .font(.callout)
-                        .foregroundStyle(Color.secondaryText)
+                        .foregroundStyle(Color.panelSecondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
@@ -46,21 +46,8 @@ struct NightWatchStatusView: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("watchNow")
             } else {
-                HStack(spacing: 14) {
-                    Label(supervisor.isWatchingNow ? "Nap until the Mac sleeps" : supervisor.bedtimeRangeText,
-                          systemImage: supervisor.isWatchingNow ? "moon.zzz" : "bed.double")
-                    if supervisor.cameraUsable {
-                        Label("Camera enabled", systemImage: "video")
-                    }
-                    if supervisor.isWatchingNow {
-                        Spacer(minLength: 0)
-                        Button("End Nap") { supervisor.stopWatchingNow() }
-                            .controlSize(.small)
-                            .accessibilityIdentifier("endNap")
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(Color.secondaryText)
+                // A timer can run with the night watch off: no bedtime applies then.
+                if supervisor.isEnabled { watchDetails }
                 // The sound choice where it matters: while only sound plays.
                 if supervisor.isSoundOnlyPlaying {
                     HStack {
@@ -77,6 +64,25 @@ struct NightWatchStatusView: View {
                 }
             }
         }
+    }
+
+    /// What the night watch goes by: the nap or bedtime, and the camera.
+    private var watchDetails: some View {
+        HStack(spacing: 14) {
+            Label(supervisor.isWatchingNow ? "Nap until the Mac sleeps" : "Bedtime \(supervisor.bedtimeRangeText)",
+                  systemImage: supervisor.isWatchingNow ? "moon.zzz" : "bed.double")
+            if supervisor.cameraUsable {
+                Label("Camera enabled", systemImage: "video")
+            }
+            if supervisor.isWatchingNow {
+                Spacer(minLength: 0)
+                Button("End Nap") { supervisor.stopWatchingNow() }
+                    .controlSize(.small)
+                    .accessibilityIdentifier("endNap")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(Color.panelSecondaryText)
     }
 
     /// Outside bedtime, the night watch can still be asked to watch now.
@@ -98,15 +104,13 @@ struct NightWatchStatusView: View {
     private var detail: String {
         switch supervisor.status {
         case .off:
-            return "Sleeps the Mac once you fall asleep in front of a film or music."
+            return "Sleeps the Mac once you fall asleep in front of \(supervisor.watchedMedia)."
         case .outsideHours:
             return "Going for a nap? It can watch now."
         case .inUse:
             return "It steps in once you stop using your Mac."
         case .timerRunning:
-            return timerStopsOnInput
-                ? "It stops once you use your Mac."
-                : "A minute before the end you can keep the Mac awake."
+            return timerDetail
         case let .watching(idleMinutes, _, nextLook):
             // Never "0 min" (UX-07): under a minute says so.
             let idle = idleMinutes < 1
@@ -145,12 +149,14 @@ struct CameraPreviewRow: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     // Color on the symbol only: green text on a light form
                     // fails contrast, and the words carry the state anyway.
-                    Image(systemName: statusIcon)
+                    Image(systemName: status.icon)
                         .foregroundStyle(camera.isFaceDetected ? Color.green : Color.secondaryText)
-                    Text(statusTitle)
+                    Text(status.title)
                 }
                 .font(.callout.weight(.medium))
-                Text("Sit or lie where you usually watch from. The light of the screen is enough.")
+                Text(camera.isCameraMissing
+                     ? "Connect a camera, then show the preview again."
+                     : "Sit or lie where you usually watch from. The light of the screen is enough.")
                     .font(.caption)
                     .foregroundStyle(Color.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -168,7 +174,7 @@ struct CameraPreviewRow: View {
         ZStack {
             Color.black
             CameraPreview()
-            if !camera.isSessionRunning {
+            if !camera.isSessionRunning, !camera.isCameraMissing {
                 ProgressView().controlSize(.small)
             }
         }
@@ -187,14 +193,12 @@ struct CameraPreviewRow: View {
         .accessibilityIdentifier("cameraPreview")
     }
 
-    private var statusTitle: String {
-        if !camera.isSessionRunning { return "Starting the camera…" }
-        return camera.isFaceDetected ? "Your face is visible" : "Looking for your face…"
-    }
-
-    private var statusIcon: String {
-        if !camera.isSessionRunning { return "camera" }
-        return camera.isFaceDetected ? "checkmark.circle.fill" : "eye.slash"
+    private var status: (title: String, icon: String) {
+        if camera.isCameraMissing { return ("No camera found", "video.slash") }
+        if !camera.isSessionRunning { return ("Starting the camera…", "camera") }
+        return camera.isFaceDetected
+            ? ("Your face is visible", "checkmark.circle.fill")
+            : ("Looking for your face…", "eye.slash")
     }
 }
 

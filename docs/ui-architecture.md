@@ -6,6 +6,8 @@ Relocated from the repo root `CLAUDE.md`. Read before editing `AppDelegate`, `Me
 
 This is a menu-bar `.accessory` app. The SwiftUI `Settings` scene does NOT open reliably from it. `SettingsView` is hosted in a custom `NSWindow` by `AppDelegate`, opened via the `OpenSettings` notification (`openAppSettings()`), toggling `.regular`/`.accessory` activation policy around it. `windowWillClose` drops the window, so its SwiftUI views disappear on close: the camera preview (`CameraPreviewRow`) stops the camera in its `onDisappear`, which never fires on a window kept alive between openings.
 
+The form is as tall as its content up to the screen's visible height, then scrolls (`FittedHeight`), and `SettingsWindow` moves every frame back inside the visible screen: with the camera preview open the window is about 800 pt, taller than a small display shows (measured 2026-12-24 in a 1024x768 guest, where its last rows were out of reach).
+
 ## Menu-bar dropdown panel
 
 The main dropdown is a custom arrowless borderless `NSPanel` (`MenuBarPanel.swift`), not an `NSPopover` (whose triangular arrow looks dated). Three things there are load-bearing and easy to regress:
@@ -18,14 +20,31 @@ Animating the height change is an open HIG gap: with `sizingOptions` left on, Au
 
 `NSPanel.configureAsStatusPanel()`, shared by the dropdown and the sleep warning, sets `isFloatingPanel` before `level`: the setter resets the level to `.floating`, which silently dropped the panel from `.statusBar` (25) to 3, under any other floating window.
 
-The hosted content has a nearly opaque `windowBackgroundColor` backing.
+The hosted content has a `windowBackgroundColor` backing.
 `MenuBarPanelController` and `PanelHostController` accept `contentBackgroundOpacity`,
-defaulting to 0.96; both panels in this app use that default. Glass
-tint alone does not bound text contrast in the never-key sleep warning. Keep
+defaulting to 0.96. The sleep warning keeps that default: glass tint alone
+does not bound text contrast in the never-key warning. The dropdown uses 0.5
+so the glass shows, and its secondary text uses the denser
+`Color.panelSecondaryText` (80% of primary instead of 66%). On macOS 26.5 the
+2026-12-09 composites measured at least 4.93:1 for it over black, gray, white
+and theme backdrops, the lowest being dark appearance over white. With 66%
+text the same backing fell to 3.92:1, and at the old 0.96 the glass did not
+show at all. Its default action draws as `.glassProminent` through
+`WhiteLabelGlassButtonStyle`, which sets white on the label itself: a white
+inherited from outside the button is recolored by the glass, cyan at 4.3:1 on
+macOS 26.5 (2026-12-24). The same day's guest captures of the idle dropdown, in
+both appearances, measured at least 5.0:1 for the default action and 6.4:1 for
+secondary text with Clear and Tinted glass over black, gray and white, and with
+Increase Contrast alone and together with Reduce Transparency. The modes were
+set through `defaults`, not System Settings. Secondary buttons
+stay `.bordered`, because plain `.glass` buttons over the glass panel lost
+their edges, invisible over a black backdrop. Keep
 the material outside the measured SwiftUI tree, and verify both panels over
 black, gray and white backdrops after changing either backing or text colors.
 The dropdown closes on key-focus loss or activation of another app, as well as
 outside clicks and Escape. Activation of its own app does not dismiss it.
+`togglePanel` calls `SleepSupervisor.refreshStatus()` before showing it, because the
+status otherwise lags the last poll by up to 10 seconds.
 
 `capture-screenshots.sh` regenerates the README screenshots in both appearances through Accessibility identifiers and ScreenCaptureKit. It composites only the app window and an opaque backdrop, including a 20 pt margin, so Liquid Glass has a real background without capturing other apps. The camera stays off, and the development defaults are restored on exit. See [the screenshot recipe](screenshots.md).
 
@@ -43,6 +62,12 @@ The warning uses its fixed content width when anchoring the first frame;
 the window's measured width can still be zero before its first layout. Once
 input guarantees postponement, both the warning and timer panel say that the
 Mac stays awake instead of promising sleep at the old deadline.
+
+VoiceOver reads the warning by itself when the panel appears, although it never
+takes focus; an added announcement changed nothing in its captions (macOS 26.5,
+2026-12-24). Countdowns reach VoiceOver in words
+(`DurationFormat.spokenCountdown`), and every visible countdown rounds up to
+the same second (`wholeSeconds`).
 
 ## SDK version stamp
 
@@ -63,7 +88,8 @@ the availability of that API alone is not a rendering or interaction defect.
 The 2026-10-21 audit on macOS 27.0.1 verified both system appearances, the
 dropdown at 360 pt, the never-key warning at 320 pt and Settings at 500 pt.
 The Liquid Glass slider ends, Increase Contrast and Reduce Transparency were
-driven through System Settings. The 96% content backing remains deliberate.
+driven through System Settings. The 96% content backing remained deliberate then; the
+dropdown has since moved to 0.5 (see the dropdown panel section).
 Lower-opacity prototypes reduced the contrast reserve in backdrop composites.
 
 At the Clear end, the native right-click menu measured 3.36:1 for enabled text

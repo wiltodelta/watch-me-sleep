@@ -8,6 +8,17 @@ Recording access inside the guest. The host remains usable. The script refuses
 a physical Mac by default; `--host` as the first argument is reserved for
 explicitly agreed host diagnostics.
 
+Three guest conditions change the result (2026-12-24):
+
+- The guest clock must be between 8 AM and 9 PM, outside the pinned bedtime;
+  otherwise the idle-state check stops the script. Changing the guest's time
+  zone is enough.
+- Keyboard navigation must be off (`defaults write -g AppleKeyboardUIMode -int 0`),
+  or the first button carries a focus ring.
+- The main display must be 2x. Check the images are 800 and 1080 px wide.
+
+Run the script from a path without symbolic links (`/private/tmp`, not `/tmp`).
+
 The script refuses to run if a development copy is already open. The installed
 release can remain open: it has a separate bundle identifier. The screenshot
 session pins bedtime to 9 PM through 8 AM, a two-hour manual timer, English

@@ -55,6 +55,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return instances.count > 1
     }
 
+    /// The arrowless dropdown panel; capture-screenshots.sh finds it by this
+    /// width. Its half-opaque backing lets the glass show; the denser
+    /// `panelSecondaryText` keeps 4.5:1 over black, gray and white backdrops
+    /// (docs/ui-architecture.md). The sleep warning keeps the default backing.
+    private static func makeDropdownPanel() -> MenuBarPanelController {
+        MenuBarPanelController(rootView: ContentView(), size: NSSize(width: 360, height: 420),
+                               contentBackgroundOpacity: 0.5)
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Prevent multiple instances
         if isAnotherInstanceRunning() {
@@ -89,9 +98,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             addShowMenuAction(to: button)
         }
 
-        // Create the arrowless dropdown panel. capture-screenshots.sh finds it by
-        // this width.
-        panel = MenuBarPanelController(rootView: ContentView(), size: NSSize(width: 360, height: 420))
+        panel = Self.makeDropdownPanel()
 
         // Update icon when timer changes
         NotificationCenter.default.addObserver(
@@ -200,6 +207,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if panel.isShown {
             panel.close()
         } else {
+            supervisor.refreshStatus()
             panel.show(relativeTo: button)
         }
     }
@@ -218,6 +226,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func showQuickMenu() {
         guard let button = statusItem.button else { return }
 
+        supervisor.refreshStatus()
         let menu = NSMenu()
 
         // What the night watch is doing, as on the panel (UX-11).
@@ -321,10 +330,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         panel.close()
 
         if settingsWindow == nil {
-            let hosting = NSHostingController(rootView: SettingsView())
-            let window = NSWindow(contentViewController: hosting)
+            let style: NSWindow.StyleMask = [.titled, .closable]
+            let visible = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1024, height: 768)
+            let maxHeight = NSWindow.contentRect(forFrameRect: visible, styleMask: style).height
+            let hosting = NSHostingController(rootView: SettingsView(maxHeight: maxHeight))
+            let window = SettingsWindow(contentViewController: hosting)
             window.title = "Watch Me Sleep Settings"
-            window.styleMask = [.titled, .closable]
+            window.styleMask = style
             window.isReleasedWhenClosed = false
             window.delegate = self
             // Centred before SwiftUI sized it, the window was a zero-size frame at
@@ -346,30 +358,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateStatusItem() {
         if let button = statusItem.button {
-            let iconName: String
-            var countdown = ""
+            let isActive = timerManager.isTimerActive
+            let remaining = timerManager.remainingTime
 
-            if timerManager.isTimerActive {
-                iconName = "MenuIconActive"
-
-                countdown = DurationFormat.countdown(timerManager.remainingTime)
-            } else {
-                iconName = "MenuIcon"
-            }
-
-            if let originalImage = NSImage(named: iconName),
+            if let originalImage = NSImage(named: isActive ? "MenuIconActive" : "MenuIcon"),
                let image = originalImage.copy() as? NSImage {
                 image.size = NSSize(width: 18, height: 18)
                 button.image = image
             }
 
             let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-            let title = countdown.isEmpty ? "" : " " + countdown
+            let title = isActive ? " " + DurationFormat.countdown(remaining) : ""
             button.attributedTitle = NSAttributedString(string: title, attributes: [.font: font])
             button.imagePosition = .imageLeft
             // The panel's status title (UX-10): one sentence for the same state.
             button.toolTip = supervisor.statusTitle
-            button.setAccessibilityValue(countdown.isEmpty ? nil : "\(countdown) remaining")
+            button.setAccessibilityValue(isActive ? "\(DurationFormat.spokenCountdown(remaining)) remaining" : nil)
         }
     }
 

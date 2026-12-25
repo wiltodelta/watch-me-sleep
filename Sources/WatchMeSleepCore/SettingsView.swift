@@ -17,23 +17,28 @@ public struct SettingsView: View {
     /// because Settings opened.
     @State private var showsPreview = false
 
-    public init() {}
+    /// The tallest the screen shows; past that the form scrolls.
+    private let maxHeight: CGFloat
+
+    public init(maxHeight: CGFloat) {
+        self.maxHeight = maxHeight
+    }
 
     public var body: some View {
-        Form {
-            nightWatchSection
-            startupSection
-            updatesSection
+        FittedHeight(width: 500, maxHeight: maxHeight) {
+            Form {
+                nightWatchSection
+                startupSection
+                updatesSection
+            }
+            .formStyle(.grouped)
         }
-        .formStyle(.grouped)
         .background(Color(nsColor: .windowBackgroundColor))
         // Access can change in System Settings while this window stays alive
         // between openings; coming back brings the app to the front.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshCameraAccess()
         }
-        .frame(width: 500)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: - Night watch
@@ -88,7 +93,7 @@ public struct SettingsView: View {
     }
 
     private var nightWatchFooter: String {
-        let behavior = "When you stop using your Mac but a film or music keeps it awake, "
+        let behavior = "When you stop using your Mac but \(supervisor.watchedMedia) keeps it awake, "
             + "it sleeps the Mac after a minute's warning. With work running, only the display turns off."
         // Off: what turning it on would do, not the details of hidden settings (UX-06).
         guard supervisor.isEnabled else { return behavior }
@@ -178,5 +183,22 @@ public struct SettingsView: View {
         // The system's own time field with arrows sizes itself to the text; the
         // bare `.field` style cut "10:00 PM" off at its right edge.
         .datePickerStyle(.stepperField)
+    }
+}
+
+/// A form as tall as its content, up to `maxHeight`; past that it scrolls. One
+/// point is added because the ideal height came out a fraction short on a
+/// Retina display, and the form then kept a scroll bar with nothing to scroll.
+private struct FittedHeight: Layout {
+    let width: CGFloat
+    let maxHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ideal = subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: nil)).height ?? 0
+        return CGSize(width: width, height: min(ideal.rounded(.up) + 1, maxHeight))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }

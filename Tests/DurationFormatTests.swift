@@ -8,6 +8,13 @@ final class DurationFormatTests: XCTestCase {
         XCTAssertEqual(DurationFormat.countdown(14 * 60 + 59), "14:59")
         XCTAssertEqual(DurationFormat.countdown(59), "0:59")
         XCTAssertEqual(DurationFormat.countdown(-3), "0:00")
+        XCTAssertEqual(DurationFormat.countdown(54.2), "0:55", "The same second as the sleep warning")
+    }
+
+    func testVoiceOverHearsALengthNotAClockTime() throws {
+        try XCTSkipUnless(Locale.current.language.languageCode?.identifier == "en", "English formatter output")
+        XCTAssertEqual(DurationFormat.spokenCountdown(3600 + 29 * 60 + 54), "1 hour, 29 minutes")
+        XCTAssertEqual(DurationFormat.spokenCountdown(54.2), "55 seconds")
     }
 
     func testCompactAndWordsAgreeOnTheAmount() throws {

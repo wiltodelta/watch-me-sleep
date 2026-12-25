@@ -68,10 +68,11 @@ struct SleepWarningView: View {
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
+                    Text(timerManager.warningTitle())
+                        .accessibilityLabel(timerManager.warningTitle(spoken: true))
                         .font(.headline)
                         .monospacedDigit()
-                    Text(subtitle)
+                    Text(timerManager.warningSubtitle)
                         .font(.callout)
                         .foregroundStyle(Color.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -113,29 +114,39 @@ struct SleepWarningView: View {
         .environment(\.appearsActive, true)
     }
 
-    private var seconds: Int {
-        Int(max(0, timerManager.remainingTime).rounded(.up))
-    }
-
     private var postponeText: String {
         "+" + DurationFormat.compact(minutes: TimerManager.postponeMinutes)
     }
 
+}
+
+extension TimerManager {
     /// What zero really does (UX-04): with work holding the Mac, only the
     /// display goes off, so the warning must not promise sleep.
-    private var title: String {
-        if timerManager.isUserActive { return "Your Mac will stay awake" }
-        return timerManager.endsWithDisplayOff
-            ? "Turning the display off in \(seconds) s"
-            : "Going to sleep in \(seconds) s"
+    /// - Parameter spoken: "55 seconds" for VoiceOver rather than "55 s".
+    func warningTitle(spoken: Bool = false) -> String {
+        if isUserActive { return "Your Mac will stay awake" }
+        let left = spoken
+            ? DurationFormat.spokenCountdown(remainingTime)
+            : "\(DurationFormat.wholeSeconds(remainingTime)) s"
+        return endsWithDisplayOff ? "Turning the display off in \(left)" : "Going to sleep in \(left)"
     }
 
-    private var subtitle: String {
-        if timerManager.isUserActive {
+    /// The sentence under "Sleep timer running" on the panel.
+    var statusDetail: String {
+        if stopsOnInput { return "It stops once you use your Mac." }
+        if isUserActive { return "You are using your Mac, so it stays awake." }
+        return isInFinalPhase
+            ? "Using your Mac now postpones it."
+            : "A minute before the end you can keep the Mac awake."
+    }
+
+    var warningSubtitle: String {
+        if isUserActive {
             return "You are using your Mac, so it stays awake for another "
                 + "\(DurationFormat.words(minutes: TimerManager.postponeMinutes))."
         }
-        if timerManager.stopsOnInput {
+        if stopsOnInput {
             return "Touch the mouse or keyboard to stop the timer."
         }
         return "Use the mouse or keyboard to keep it awake."

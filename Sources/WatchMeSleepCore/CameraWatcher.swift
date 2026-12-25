@@ -21,6 +21,8 @@ public final class CameraWatcher: NSObject, ObservableObject, @unchecked Sendabl
 
     @Published public private(set) var isSessionRunning = false
     @Published public private(set) var isFaceDetected = false
+    /// The last start found no camera it could use (a Mac without one).
+    @Published public private(set) var isCameraMissing = false
     /// Width over height of the frames the camera delivers, once one arrived.
     @Published public private(set) var videoAspectRatio: CGFloat?
 
@@ -107,7 +109,9 @@ public final class CameraWatcher: NSObject, ObservableObject, @unchecked Sendabl
         Logger.app("camera").info("Camera on for \(String(describing: self.users), privacy: .public)")
         sessionQueue.async {
             self.configureSessionIfNeeded()
-            guard self.isSessionConfigured, !self.session.isRunning else { return }
+            let missing = !self.isSessionConfigured
+            DispatchQueue.main.async { self.isCameraMissing = missing }
+            guard !missing, !self.session.isRunning else { return }
             self.session.startRunning()
             DispatchQueue.main.async { self.isSessionRunning = true }
         }

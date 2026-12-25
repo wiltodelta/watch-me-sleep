@@ -13,7 +13,7 @@ public struct ContentView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            NightWatchStatusView(timerStopsOnInput: timerManager.stopsOnInput)
+            NightWatchStatusView(timerDetail: timerManager.statusDetail)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 18)
 
@@ -72,9 +72,11 @@ struct CommonSettingsView: View {
             }
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Color.secondaryText)
+        .foregroundStyle(Color.panelSecondaryText)
         .font(.callout)
-        .padding(.horizontal, 20)
+        // With the 4 pt inside `footerTarget`, the labels align with the
+        // panel's 20 pt content edges.
+        .padding(.horizontal, 16)
         .padding(.vertical, 12)
     }
 }
@@ -98,6 +100,11 @@ struct InactiveTimerView: View {
             durationSlider
                 .labelsHidden()
                 .accessibilityValue(DurationFormat.words(hours: selectedHours))
+                // The slider's own VoiceOver step jumped over an hour at a time.
+                .accessibilityAdjustableAction { direction in
+                    let step = direction == .increment ? 0.25 : -0.25
+                    selectedHours = min(max(selectedHours + step, range.lowerBound), range.upperBound)
+                }
                 .controlSize(.small)
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                 GridRow {
@@ -205,13 +212,13 @@ struct ActiveTimerView: View {
                             .monospacedDigit()
                         Text("remaining")
                             .font(.caption)
-                            .foregroundStyle(Color.secondaryText)
+                            .foregroundStyle(Color.panelSecondaryText)
                     }
                 }
                 .frame(width: 140, height: 140)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Time remaining")
-                .accessibilityValue(DurationFormat.countdown(timerManager.remainingTime))
+                .accessibilityValue(DurationFormat.spokenCountdown(timerManager.remainingTime))
 
                 // What zero really does (UX-04): with work holding the Mac,
                 // only the display goes off.
@@ -220,7 +227,7 @@ struct ActiveTimerView: View {
                      : "\(timerManager.endsWithDisplayOff ? "Display off" : "Sleep") at "
                         + formatTargetTime(timerManager.remainingTime))
                     .font(.callout)
-                    .foregroundStyle(Color.secondaryText)
+                    .foregroundStyle(Color.panelSecondaryText)
                     .multilineTextAlignment(.center)
             }
             .padding(20)

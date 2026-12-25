@@ -106,7 +106,8 @@ Automatic checks can be turned off in Settings.
   leaves it running. See what with `pmset -g assertions`.
 - **The camera never looks:** enable the app under System Settings > Privacy &
   Security > Camera, turn on **Use the camera**, and check in the Settings
-  preview that your face is visible and well lit. 2.1.0 is the first release
+  preview that your face is visible and well lit. **No camera found** there
+  means the Mac has no camera connected. 2.1.0 is the first release
   signed with a Developer ID, a different signature from earlier builds, so
   macOS asks for camera access once more after the update.
 - **No icon in the menu bar:** confirm you are on macOS 15 or later; on macOS 26

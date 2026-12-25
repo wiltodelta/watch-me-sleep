@@ -29,26 +29,38 @@ public enum DurationFormat {
         Int((hours * 60).rounded())
     }
 
+    /// Whole seconds left, rounded up, so zero shows only at the end and every
+    /// surface counting the same timer shows the same second.
+    static func wholeSeconds(_ seconds: TimeInterval) -> Int {
+        Int(max(0, seconds).rounded(.up))
+    }
+
+    /// A countdown for VoiceOver, which reads "1:29:54" as a time of day: whole
+    /// minutes, then seconds in the last one.
+    public static func spokenCountdown(_ seconds: TimeInterval) -> String {
+        let total = wholeSeconds(seconds)
+        return total < 60 ? (secondsFormatter.string(from: TimeInterval(total)) ?? "") : words(minutes: total / 60)
+    }
+
     /// "1:29:54" with hours, "29:54" without, for the ring and the menu bar.
     public static func countdown(_ seconds: TimeInterval) -> String {
-        let total = max(0, Int(seconds))
+        let total = wholeSeconds(seconds)
         let (hours, minutes, secs) = (total / 3600, total % 3600 / 60, total % 60)
         return hours > 0
             ? String(format: "%d:%02d:%02d", hours, minutes, secs)
             : String(format: "%d:%02d", minutes, secs)
     }
 
-    private static let compactFormatter: DateComponentsFormatter = {
-        let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = [.hour, .minute]
-        formatter.unitsStyle = .abbreviated
-        return formatter
-    }()
+    private static let compactFormatter = formatter([.hour, .minute], .abbreviated)
+    private static let wordsFormatter = formatter([.hour, .minute], .full)
+    private static let secondsFormatter = formatter([.second], .full)
 
-    private static let wordsFormatter: DateComponentsFormatter = {
+    private static func formatter(
+        _ units: NSCalendar.Unit, _ style: DateComponentsFormatter.UnitsStyle
+    ) -> DateComponentsFormatter {
         let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = [.hour, .minute]
-        formatter.unitsStyle = .full
+        formatter.allowedUnits = units
+        formatter.unitsStyle = style
         return formatter
-    }()
+    }
 }

@@ -156,12 +156,12 @@ public final class SleepSupervisor: ObservableObject {
     private func reschedule() {
         pollTimer?.invalidate()
         pollTimer = nil
+        observeTimer()
         guard isEnabled else {
             isWatchingNow = false
-            status = .off
+            setStatus(timer.isTimerActive ? .timerRunning : .off)
             return
         }
-        observeTimer()
         // Scheduled on the main run loop, so it fires on the main thread.
         let timer = Timer.scheduledTimer(withTimeInterval: pollInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -181,7 +181,10 @@ public final class SleepSupervisor: ObservableObject {
             .sink { [weak self] _ in self?.refreshStatus() }
     }
 
-    private func refreshStatus() {
+    /// Reads the status now; the panel asks as it opens, so it does not show
+    /// what the last poll saw. Starts no look and no timer, but it does end what
+    /// no longer applies (a look or an automatic timer), as a poll would.
+    public func refreshStatus() {
         let idle = idleSecondsProvider()
         lastIdle = idle
         if let gate = gate(idle: idle) {
@@ -214,7 +217,7 @@ public final class SleepSupervisor: ObservableObject {
         }
         guard isEnabled else {
             cancelAutomaticTimer(reason: .watchDisabled)
-            return .off
+            return timer.isTimerActive ? .timerRunning : .off
         }
         let inWindow = bedtimeMinutes > 0 && isWithinWindow(now())
         if inWindow, isWatchingNow {
@@ -408,6 +411,10 @@ public final class SleepSupervisor: ObservableObject {
 
     /// "10:30 PM – 6:00 AM", for the panel.
     var bedtimeRangeText: String { "\(bedtimeStartText) – \(BedtimeFormat.time(bedtimeEnd))" }
+
+    /// What the night watch sleeps the Mac in spite of, for the texts: not
+    /// music once the person chose to keep sound playing.
+    var watchedMedia: String { keepsSoundPlaying ? "a film" : "a film or music" }
 
     /// The status in one line: the panel's status title and the menu bar
     /// tooltip read the same words (UX-10).
