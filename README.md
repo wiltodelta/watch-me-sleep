@@ -157,8 +157,9 @@ development bundle identifier and settings.
 The build script signs with the team's Developer ID when available and
 otherwise uses an ad hoc signature.
 
-- `bash maintain.sh` runs SwiftLint with fixes, tests and a signed bundle
-  build. Install SwiftLint with `brew install swiftlint` first.
+- `bash maintain.sh` runs SwiftLint with fixes and `swift test`; pass
+  `--release` (or `GATE_RELEASE=1`) to also build the signed `.app` bundle.
+  Install SwiftLint with `brew install swiftlint` first.
 - `./capture-screenshots.sh` regenerates both screenshot themes with the
   camera off. It needs Accessibility and Screen Recording access and restores
   the development settings afterward. Run it in a separate macOS VM; a physical
