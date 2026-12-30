@@ -125,9 +125,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         // The night watch: sleep the Mac once nobody is using it at bedtime.
         supervisor.startMonitoring()
-        // The tooltip says what the panel's status says, so it follows it.
-        statusObservation = supervisor.$status.receive(on: RunLoop.main).sink { [weak self] _ in
-            self?.updateStatusItem()
+        // The tooltip says what the panel's status says, bedtime included, so it
+        // follows every change, not only the status.
+        statusObservation = supervisor.objectWillChange.receive(on: RunLoop.main).sink { [weak self] _ in
+            self?.statusItem.button?.toolTip = self?.supervisor.statusTitle
         }
 
         // Sparkle's daily checks (Updater).

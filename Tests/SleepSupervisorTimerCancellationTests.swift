@@ -10,12 +10,6 @@ final class SleepSupervisorTimerCancellationTests: SleepSupervisorTestCase {
         XCTAssertTrue(timer.stopsOnInput)
     }
 
-    private func advance(_ seconds: TimeInterval) {
-        clock += seconds
-        idle += seconds
-        timer.tick()
-    }
-
     private func assertCanceled(file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertFalse(timer.isTimerActive, file: file, line: line)
         advance(5 * 60)
@@ -258,6 +252,27 @@ final class SleepSupervisorTimerCancellationTests: SleepSupervisorTestCase {
         XCTAssertEqual(timer.remainingTime, 4 * 60, accuracy: 0.01)
     }
 
+    func testBedtimeEndingCancelsItsTimer() {
+        clock = at(7, 57)
+        armCameraTimer()
+
+        advance(3 * 60)
+        supervisor.tick()
+
+        XCTAssertEqual(supervisor.status, .outsideHours)
+        assertCanceled()
+    }
+
+    func testBedtimeEndingPreservesAHandSetTimer() {
+        clock = at(7, 57)
+        timer.startTimer(hours: 1)
+
+        advance(3 * 60)
+        supervisor.tick()
+
+        XCTAssertTrue(timer.isTimerActive)
+    }
+
     func testCancellationReasonsReachTheJournal() throws {
         let journal = Journal.shared
         let (directory, enabled) = (journal.directory, journal.isEnabled)
@@ -280,6 +295,9 @@ final class SleepSupervisorTimerCancellationTests: SleepSupervisorTestCase {
         holders = Self.sound
         armCameraTimer()
         supervisor.keepsSoundPlaying = true
+        clock = at(13, 0)
+        supervisor.watchNow()
+        supervisor.isEnabled = false
 
         journal.flush()
         let entries = try String(contentsOf: journal.fileURL, encoding: .utf8).split(separator: "\n").map {
@@ -290,5 +308,8 @@ final class SleepSupervisorTimerCancellationTests: SleepSupervisorTestCase {
         XCTAssertEqual(reasons, [TimerManager.StopReason.watchDisabled.rawValue,
                                  TimerManager.StopReason.napEnded.rawValue,
                                  TimerManager.StopReason.keepingSound.rawValue])
+        let naps = entries.filter { $0["event"] as? String == "nap" }
+        XCTAssertEqual(naps.map { $0["on"] as? Bool }, [true, false, true, false])
+        XCTAssertEqual(naps.last?["why"] as? String, "night watch disabled")
     }
 }

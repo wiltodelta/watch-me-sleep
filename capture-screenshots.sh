@@ -120,12 +120,12 @@ for THEME in light dark; do
     sleep 2
     open_panel
     # Verify that the requested idle state was reached before starting a timer.
-    ax 'get help of menu bar item 1 of menu bar 2' | grep -q 'Night watch' || exit 1
+    grep -q 'Night watch' <<<"$(ax 'get help of menu bar item 1 of menu bar 2')" || exit 1
     capture_panel manual-timer
     open_panel
     control startTimer
     sleep 1
-    ax 'get help of menu bar item 1 of menu bar 2' | grep -q 'running' || exit 1
+    grep -q 'running' <<<"$(ax 'get help of menu bar item 1 of menu bar 2')" || exit 1
     capture_panel active-manual-timer
     open_panel
     control stopTimer

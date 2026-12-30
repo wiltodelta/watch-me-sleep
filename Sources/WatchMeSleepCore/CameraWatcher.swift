@@ -35,8 +35,7 @@ public final class CameraWatcher: NSObject, ObservableObject, @unchecked Sendabl
     private var users: Set<User> = []
 
     private let session = AVCaptureSession()
-    private let sessionQueue = DispatchQueue(label: "CameraWatcher.Session")
-    private var isSessionConfigured = false
+    let sessionQueue = DispatchQueue(label: "CameraWatcher.Session")
 
     private let videoOutput = AVCaptureVideoDataOutput()
     let videoOutputQueue = DispatchQueue(label: "CameraWatcher.VideoOutput", qos: .userInitiated)
@@ -108,8 +107,7 @@ public final class CameraWatcher: NSObject, ObservableObject, @unchecked Sendabl
     @MainActor private func startSession() {
         Logger.app("camera").info("Camera on for \(String(describing: self.users), privacy: .public)")
         sessionQueue.async {
-            self.configureSessionIfNeeded()
-            let missing = !self.isSessionConfigured
+            let missing = !self.configureSessionIfNeeded()
             DispatchQueue.main.async { self.isCameraMissing = missing }
             guard !missing, !self.session.isRunning else { return }
             self.session.startRunning()
@@ -117,34 +115,37 @@ public final class CameraWatcher: NSObject, ObservableObject, @unchecked Sendabl
         }
     }
 
-    private func stopSession() {
+    func stopSession() {
         Logger.app("camera").info("Camera off")
         sessionQueue.async {
             if self.session.isRunning {
                 self.session.stopRunning()
             }
-            DispatchQueue.main.async {
-                self.isSessionRunning = false
-                self.isFaceDetected = false
-            }
+            DispatchQueue.main.async { self.isSessionRunning = false }
+            // Behind the last frames: one processed while the session stopped
+            // would otherwise leave the shadow set and the next flip unreported.
+            self.videoOutputQueue.async { self.setFaceDetected(false) }
         }
-        videoOutputQueue.async { self.faceDetectedShadow = false }
     }
 
-    private func configureSessionIfNeeded() {
-        if isSessionConfigured {
-            return
+    /// False when there is no camera to use. A camera that was unplugged comes
+    /// back as a new device, so a session holding a disconnected one starts over.
+    private func configureSessionIfNeeded() -> Bool {
+        if let current = session.inputs.first as? AVCaptureDeviceInput, current.device.isConnected,
+            !session.outputs.isEmpty {
+            return true
         }
 
         session.beginConfiguration()
         defer { session.commitConfiguration() }
+        session.inputs.forEach { session.removeInput($0) }
         session.sessionPreset = .low
 
         guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front)
             ?? AVCaptureDevice.default(for: .video),
             let input = try? AVCaptureDeviceInput(device: device),
             session.canAddInput(input) else {
-            return
+            return false
         }
 
         // 10 fps is enough for eyes and spares Vision work; the camera may not
@@ -161,15 +162,16 @@ public final class CameraWatcher: NSObject, ObservableObject, @unchecked Sendabl
         }
 
         session.addInput(input)
+        guard session.outputs.isEmpty else { return true }
 
         videoOutput.setSampleBufferDelegate(self, queue: videoOutputQueue)
         videoOutput.alwaysDiscardsLateVideoFrames = true
         videoOutput.videoSettings = [
             kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange)
         ]
-        guard session.canAddOutput(videoOutput) else { return }
+        guard session.canAddOutput(videoOutput) else { return false }
         session.addOutput(videoOutput)
-        isSessionConfigured = true
+        return true
     }
 
     // MARK: - Frames (video queue)
@@ -225,7 +227,7 @@ public final class CameraWatcher: NSObject, ObservableObject, @unchecked Sendabl
         DispatchQueue.main.async { self.videoAspectRatio = ratio }
     }
 
-    private func setFaceDetected(_ detected: Bool) {
+    func setFaceDetected(_ detected: Bool) {
         guard faceDetectedShadow != detected else { return }
         faceDetectedShadow = detected
         DispatchQueue.main.async { self.isFaceDetected = detected }

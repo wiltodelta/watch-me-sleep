@@ -40,12 +40,12 @@ the names of processes holding the Mac awake.
 | `look.ignored` | Input, a timer, settings or the watch window made the answer stale | `verdict` and `timerRunning` for decision looks, `kind` for final-minute looks, plus context |
 | `arm` | The night watch starts a timer | `minutes`, `reason`, `looksAgain` plus context |
 | `quietTimer.overruled` | Media started during the quiet Mac's timer | context |
-| `nap` | Watch Now for a Nap starts or ends | `on`, and `why` when bedtime took over |
+| `nap` | Watch Now for a Nap starts or ends | `on`, and `why` when bedtime took over or the night watch was disabled |
 | `timer.start` | Any timer starts | `minutes`, `stopsOnInput`, `looksInFinalMinute` |
 | `timer.finalMinute` | The warning and fade begin | `endsWithDisplayOff` |
 | `timer.someoneThere` | Someone is at the Mac in a hand-set timer's final minute | `how` |
 | `timer.postponed` | A hand-set timer moves on at zero | `minutes` |
-| `timer.stop` | A timer stops before zero | `reason` (`input`, `open eyes`, `media started`, `stopped by hand`, `replaced`, `ran out while the Mac slept`, `night watch disabled`, `nap ended`, `keeping sound playing`), `remaining` |
+| `timer.stop` | A timer stops before zero | `reason` (`input`, `open eyes`, `media started`, `stopped by hand`, `replaced`, `ran out while the Mac slept`, `night watch disabled`, `nap ended`, `bedtime ended`, `keeping sound playing`), `remaining` |
 | `sleep.request` | The app requests sleep or display off | `command`, `work`, `byHand` |
 | `sleep` | The power command exits successfully; the `system` event confirms the OS transition | `command`, `work`, `byHand` |
 | `sleep.failed` | The power command cannot launch or exits unsuccessfully; volume is restored | `command`, `error` |
@@ -90,20 +90,23 @@ jq -c 'select(.event | startswith("sleep") or . == "timer.stop" or . == "system"
   system sleep transition; that event alone does not identify its cause.
 - `work` reports the assertion classifier's result. It does not prove that
   a process is doing useful work. Classification matches assertion holders
-  and audio players by PID; a browser appearing in `work` needs a live
-  assertion and audio-PID investigation before changing the rule.
+  and audio players by PID or by the outermost app bundle, because Chrome's
+  main process holds "Playing audio" while a helper process plays it (measured
+  2026-12-29). Journals from 3.7.13 and earlier matched by PID alone, so they
+  list a playing Chrome as `work` and end in `displaysleepnow`.
 
 ## Automatic timer cancellation
 
 Disabling the night watch or ending an active nap cancels its running
-automatic timer immediately. Choosing to keep sound playing also cancels an
+automatic timer immediately; the end of bedtime cancels it at the next poll,
+because nothing automatic, the camera included, acts after it. Choosing to keep sound playing also cancels an
 automatic timer when only sound is playing; the same rule applies if a film
 becomes sound-only later. A film's timer continues while video is still
 playing. Hand-set timers remain independent of these choices.
 
 Cancellation restores faded volume and invalidates any pending final-minute
 camera answer. The journal records `timer.stop` with `night watch disabled`,
-`nap ended`, or `keeping sound playing`. Watching can resume in the same idle
+`nap ended`, `bedtime ended`, or `keeping sound playing`. Watching can resume in the same idle
 stretch when enabled again, a new nap starts, or the sound choice is reversed.
 
 `SleepSupervisorTimerCancellationTests` exercises these transitions without

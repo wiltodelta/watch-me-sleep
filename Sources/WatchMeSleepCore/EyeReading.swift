@@ -6,8 +6,9 @@ import Vision
 /// Measured on 54 hand-labeled photographs at the camera's 192-px width
 /// (`docs/eye-detection.md`): Vision's Eye Aspect Ratio alone below 0.20 took
 /// 17 of 46 open-eyed people (smiles, glasses) for closed; Core Image's blink
-/// classifier alone, 2. Requiring both to agree on closed kept every closed pair
-/// of 8 and misread 2 open ones, upright, turned 90 degrees and in the dark.
+/// classifier alone, 2. Requiring both to agree on closed misread 2 open ones
+/// upright, 3 turned 90 degrees and 4 in the dark; of 8 closed pairs it missed
+/// one, in the dark.
 enum EyeReading: Equatable {
     case open
     case closed

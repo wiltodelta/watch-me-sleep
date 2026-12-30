@@ -403,6 +403,49 @@ final class SleepSupervisorTests: SleepSupervisorTestCase {
         XCTAssertEqual(looks, 0)
     }
 
+    private func displaySleeps() {
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.screensDidSleepNotification, object: nil)
+    }
+
+    func testTheDisplayTurningOffByItselfKeepsTheNapAndItsTimer() {
+        clock = at(13, 0)
+        holders = Self.sound
+        supervisor.watchNow()
+        displaySleeps() // Before the first look.
+        idleFor(minutes: 6)
+        XCTAssertEqual(looks, 1)
+        answer(.asleep)
+
+        displaySleeps() // During the timer.
+
+        XCTAssertTrue(supervisor.isWatchingNow)
+        XCTAssertTrue(timer.isTimerActive)
+    }
+
+    func testTheNapEndsWhenItsTimerRunsOut() {
+        clock = at(13, 0)
+        supervisor.watchNow()
+        idleFor(minutes: 6)
+        answer(.asleep)
+
+        advance(5 * 60)
+
+        XCTAssertTrue(slept)
+        XCTAssertFalse(supervisor.isWatchingNow)
+    }
+
+    func testTheNapEndsWhenAHandSetTimerRunsOut() {
+        clock = at(13, 0)
+        supervisor.watchNow()
+        timer.startTimer(hours: 0.25)
+        idle = 60
+
+        advance(15 * 60)
+
+        XCTAssertTrue(slept)
+        XCTAssertFalse(supervisor.isWatchingNow)
+    }
+
     func testBedtimeTakesOverANap() {
         clock = at(20, 50)
         supervisor.watchNow()

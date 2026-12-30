@@ -57,6 +57,7 @@ public class TimerManager: ObservableObject {
         case sleptThrough = "ran out while the Mac slept"
         case watchDisabled = "night watch disabled"
         case napEnded = "nap ended"
+        case bedtimeEnded = "bedtime ended"
         case keepingSound = "keeping sound playing"
     }
 
@@ -67,6 +68,9 @@ public class TimerManager: ObservableObject {
         /// Someone pressed Sleep Now: they are awake and chose it.
         case always
     }
+
+    /// A timer of either kind ran out and is about to sleep the Mac or its display.
+    var onFinish: () -> Void = {}
 
     // Seam for tests: performs the sleep. Defaults to putting the computer to
     // sleep; tests override it so the suite never sleeps the machine.
@@ -270,6 +274,7 @@ public class TimerManager: ObservableObject {
             return
         }
         deactivate()
+        onFinish()
         sleepHandler(.unlessWorkHolds)
     }
 

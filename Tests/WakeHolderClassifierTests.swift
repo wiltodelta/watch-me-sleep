@@ -17,8 +17,12 @@ final class WakeHolderClassifierTests: XCTestCase {
         ]
     }
 
-    private func classify(_ extra: [PowerAssertion], audio: Set<pid_t>? = [], running: Bool = false) -> WakeHolders {
-        WakeHolderClassifier.classify(daemons + extra, audioPIDs: audio, audioRunning: running, ownPID: own)
+    private func classify(
+        _ extra: [PowerAssertion], audio: Set<pid_t>? = [], paths: [String] = [], running: Bool = false
+    ) -> WakeHolders {
+        WakeHolderClassifier.classify(
+            daemons + extra, audioPIDs: audio, audioPaths: paths, audioRunning: running, ownPID: own
+        )
     }
 
     func testDaemonsAloneAreNothing() {
@@ -65,6 +69,21 @@ final class WakeHolderClassifierTests: XCTestCase {
                    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
         ]
         XCTAssertFalse(classify(chrome, audio: [900]).soundOnly)
+    }
+
+    func testABrowserPlayingFromAHelperProcessIsNotWork() {
+        // Measured 2026-12-29: the main process holds "Playing audio", the audio service plays.
+        let app = "/Applications/Google Chrome.app/Contents/"
+        let helper = app + "Frameworks/Google Chrome Framework.framework/Versions/159/Helpers/"
+            + "Google Chrome Helper.app/Contents/MacOS/Google Chrome Helper"
+        let chrome = holder(900, "Google Chrome", "NoIdleSleepAssertion", app + "MacOS/Google Chrome")
+        let claude = holder(901, "Claude", "NoIdleSleepAssertion", "/Applications/Claude.app/Contents/MacOS/Claude")
+        let caffeinate = holder(902, "caffeinate", "PreventUserIdleSystemSleep", "/usr/bin/caffeinate")
+
+        let holders = classify([chrome, claude, caffeinate], audio: [950], paths: [helper])
+
+        XCTAssertEqual(holders, WakeHolders(mediaPlaying: true, work: ["Claude", "caffeinate"]))
+        XCTAssertEqual(classify([chrome]).work, ["Google Chrome"], "Silent, it holds the Mac for work")
     }
 
     func testBefore142TheDeviceAnswersForAudio() {

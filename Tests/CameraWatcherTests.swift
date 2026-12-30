@@ -92,6 +92,23 @@ final class CameraWatcherTests: XCTestCase {
         XCTAssertEqual(sessionChanges, [true, false, true, false])
     }
 
+    func testAFrameProcessedWhileStoppingDoesNotHideTheNextFace() async {
+        let watcher = makeWatcher()
+        let stopping = DispatchSemaphore(value: 0)
+        watcher.sessionQueue.async { stopping.wait() } // `stopRunning` takes its time.
+        watcher.stopSession()
+        watcher.videoOutputQueue.sync { watcher.setFaceDetected(true) }
+        stopping.signal()
+        watcher.sessionQueue.sync {}
+        await drain(watcher)
+        XCTAssertFalse(watcher.isFaceDetected)
+
+        watcher.videoOutputQueue.sync { watcher.setFaceDetected(true) }
+        await drain(watcher)
+
+        XCTAssertTrue(watcher.isFaceDetected, "The next preview reports the face it sees")
+    }
+
     func testTimeoutUsesObservationTimeAndIgnoresAnOlderGeneration() async {
         let watcher = makeWatcher()
         var oldAnswers = 0

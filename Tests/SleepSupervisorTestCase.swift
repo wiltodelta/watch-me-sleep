@@ -81,6 +81,13 @@ class SleepSupervisorTestCase: XCTestCase {
         supervisor.tick()
     }
 
+    /// Time passing with nobody at the Mac.
+    func advance(_ seconds: TimeInterval) {
+        clock += seconds
+        idle += seconds
+        timer.tick()
+    }
+
     func at(_ hour: Int, _ minute: Int) -> Date {
         var components = DateComponents()
         (components.year, components.month, components.day) = (2026, 1, 1)

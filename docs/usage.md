@@ -38,11 +38,13 @@ During those hours, once you stop using the Mac:
   end, so only you can stop them.
 
 For a nap outside those hours, click **Watch Now for a Nap** in the panel. The
-night watch then works as at night until the Mac or its display goes to sleep;
-**End Nap** stops it sooner and cancels its automatic timer. Turning off the
-night watch also cancels its automatic timer. Choosing to keep sound playing
-cancels an automatic timer when only sound is playing, including when video
-stops later. These choices leave hand-set timers running.
+night watch then works as at night until the Mac goes to sleep or a timer runs
+out, even if running work means only the display turns off. The display turning
+off by itself, as it does under a podcast, does not end the nap. **End Nap**
+stops it sooner and cancels its automatic timer. Turning off the night watch or
+reaching the end of bedtime also cancels its automatic timer. Choosing to keep
+sound playing cancels an automatic timer when only sound is playing, including
+when video stops later. These choices leave hand-set timers running.
 
 Camera checks stay within bedtime or an active nap. Turning off the night
 watch or camera cancels a pending check and releases its camera use. Ending a
@@ -103,7 +105,8 @@ Automatic checks can be turned off in Settings.
   before 2.1.0 were not notarized. Update to the latest release, or clear the
   quarantine flag with `xattr -cr "/Applications/Watch Me Sleep.app"`.
 - **Only the display turned off:** work was holding the Mac awake, and the app
-  leaves it running. See what with `pmset -g assertions`.
+  leaves it running. See what with `pmset -g assertions`. An app that is
+  playing sound does not count as work, even if it is also downloading.
 - **The camera never looks:** enable the app under System Settings > Privacy &
   Security > Camera, turn on **Use the camera**, and check in the Settings
   preview that your face is visible and well lit. **No camera found** there

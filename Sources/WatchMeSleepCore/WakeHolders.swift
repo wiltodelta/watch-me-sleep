@@ -50,16 +50,26 @@ enum WakeHolderClassifier {
     /// work. Apps are never daemons, Apple's included: QuickTime, TV and Music
     /// live under /System/Applications, and Finder copying files is work.
     static func isSystemDaemon(_ path: String?) -> Bool {
-        guard let path, !path.contains(".app/") else { return false }
+        guard let path, appBundle(path) == nil else { return false }
         return ["/System/", "/usr/libexec/", "/usr/sbin/"].contains { path.hasPrefix($0) }
+    }
+
+    /// The outermost app bundle an executable runs from; nil outside one.
+    static func appBundle(_ path: String?) -> String? {
+        guard let path, let end = path.range(of: ".app/") else { return nil }
+        return String(path[..<end.lowerBound])
     }
 
     /// - Parameters:
     ///   - audioPIDs: processes playing audio, or nil where Core Audio cannot
     ///     list them; `audioRunning` answers for the device then.
+    ///   - audioPaths: the executables of those processes. Chrome plays from a helper process
+    ///     while its main process holds the assertion (measured 2026-12-29), so
+    ///     a holder also counts as playing when its app does.
     static func classify(
         _ assertions: [PowerAssertion],
         audioPIDs: Set<pid_t>?,
+        audioPaths: [String],
         audioRunning: Bool,
         ownPID: pid_t = getpid()
     ) -> WakeHolders {
@@ -72,8 +82,12 @@ enum WakeHolderClassifier {
         let mediaPlaying = !playing.isEmpty || (audioPIDs == nil && audioRunning) || !videoOnly.isEmpty
 
         let workPIDs = holdsSystem.subtracting(playing)
+        let playingApps = Set(audioPaths.compactMap(appBundle))
         let work = personal
-            .filter { workPIDs.contains($0.pid) }
+            .filter { holder in
+                let app = appBundle(holder.processPath)
+                return workPIDs.contains(holder.pid) && !playingApps.contains { $0 == app }
+            }
             .map(\.processName)
         // While media plays, any display hold counts as video, also from an app
         // that holds the system too: sound-only must never take a film for a
@@ -114,6 +128,7 @@ enum SystemSignals {
         return WakeHolderClassifier.classify(
             powerAssertions(),
             audioPIDs: audioPIDs,
+            audioPaths: (audioPIDs ?? []).compactMap(executablePath),
             // Only asked where the process list cannot answer.
             audioRunning: audioPIDs == nil && defaultOutputIsRunning()
         )

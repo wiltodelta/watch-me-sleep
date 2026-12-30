@@ -53,7 +53,8 @@ whether you're still watching after two hours.
 For a podcast, audiobook or white noise, choose whether the sound should stop
 once you're asleep or keep playing with the screen off.
 
-Turning off the night watch or ending a nap cancels its automatic timer.
+Turning off the night watch, ending a nap or reaching the end of bedtime
+cancels its automatic timer.
 Choosing to keep sound playing cancels it when only sound is playing.
 Timers you set by hand keep running.
 

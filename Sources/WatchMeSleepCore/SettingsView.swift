@@ -34,10 +34,14 @@ public struct SettingsView: View {
             .formStyle(.grouped)
         }
         .background(Color(nsColor: .windowBackgroundColor))
-        // Access can change in System Settings while this window stays alive
-        // between openings; coming back brings the app to the front.
+        // Access can change in System Settings while this window is open;
+        // coming back brings the app to the front.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshCameraAccess()
+        }
+        // Turning the camera back on must not bring the preview with it.
+        .onChange(of: supervisor.isEnabled && cameraOn) { _, usable in
+            if !usable { showsPreview = false }
         }
     }
 

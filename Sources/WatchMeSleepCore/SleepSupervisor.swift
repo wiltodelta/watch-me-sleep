@@ -55,8 +55,8 @@ public final class SleepSupervisor: ObservableObject {
 
     @Published public private(set) var status: NightWatchStatus = .off
     /// Watching outside bedtime because someone asked to, for a nap. Not
-    /// persisted: it ends when the Mac or its display sleeps, when bedtime
-    /// starts, or by hand.
+    /// persisted: it ends when the Mac sleeps, when a timer runs out, when
+    /// bedtime starts, or by hand.
     @Published public private(set) var isWatchingNow = false
     /// Sound with no video plays while the night watch watches, so the panel
     /// offers the sound choice right there.
@@ -119,14 +119,14 @@ public final class SleepSupervisor: ObservableObject {
     private init() {
         load()
         isLoaded = true
-        // The nap is over once the Mac or its display has gone to sleep,
-        // whoever put it there.
+        // The nap is over once the Mac has gone to sleep, whoever put it there,
+        // or a timer ran out, which with work running only turns the display off.
+        // The display going off by itself, as under a podcast, is not its end.
         let center = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification] {
-            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.stopWatchingNow() }
-            }
+        center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stopWatchingNow() }
         }
+        timer.onFinish = { [weak self] in self?.stopWatchingNow() }
     }
 
     /// Watch now, outside bedtime: a nap.
@@ -139,8 +139,7 @@ public final class SleepSupervisor: ObservableObject {
     public func stopWatchingNow() {
         invalidateLook()
         guard isWatchingNow else { return }
-        Journal.shared.record("nap", ["on": false])
-        isWatchingNow = false
+        endNap()
         cancelAutomaticTimer(reason: .napEnded)
         refreshStatus()
     }
@@ -158,7 +157,6 @@ public final class SleepSupervisor: ObservableObject {
         pollTimer = nil
         observeTimer()
         guard isEnabled else {
-            isWatchingNow = false
             setStatus(timer.isTimerActive ? .timerRunning : .off)
             return
         }
@@ -220,11 +218,10 @@ public final class SleepSupervisor: ObservableObject {
             return timer.isTimerActive ? .timerRunning : .off
         }
         let inWindow = bedtimeMinutes > 0 && isWithinWindow(now())
-        if inWindow, isWatchingNow {
-            Journal.shared.record("nap", ["on": false, "why": "bedtime"])
-            isWatchingNow = false // Bedtime takes over the nap.
-        }
+        if inWindow { endNap(why: "bedtime") } // Bedtime takes over the nap.
         let watching = inWindow || isWatchingNow
+        // Nothing automatic sleeps the Mac past bedtime, nor may the camera look then.
+        if !watching { cancelAutomaticTimer(reason: .bedtimeEnded) }
         cancelLookIfNeeded(watching: watching, inUse: inUse)
         refreshHolders(watching: watching)
         if timer.isTimerActive, !overruleQuietTimer(watching: watching) { return .timerRunning }
@@ -441,6 +438,14 @@ public final class SleepSupervisor: ObservableObject {
 // MARK: - Watch transitions
 
 extension SleepSupervisor {
+    private func endNap(why: String? = nil) {
+        guard isWatchingNow else { return }
+        var fields: [String: Any] = ["on": false]
+        fields["why"] = why
+        Journal.shared.record("nap", fields)
+        isWatchingNow = false
+    }
+
     func invalidateLook() {
         lookGeneration += 1
         guard isLooking else { return }
@@ -460,7 +465,7 @@ extension SleepSupervisor {
     func settingsChanged() {
         persist()
         guard isLoaded else { return }
-        if !isEnabled { isWatchingNow = false }
+        if !isEnabled { endNap(why: "night watch disabled") }
         refreshStatus()
         startMonitoring()
     }
