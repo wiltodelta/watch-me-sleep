@@ -2,23 +2,19 @@
 
 **Let your Mac fall asleep when you do.**
 
-I have a bad habit of falling asleep to TV shows on my laptop. The show keeps
-playing, and my wife ends up having to turn it off for me.
+A sleep timer for the Mac menu bar that can also notice when you've nodded off.
+Set a time yourself, or let the night watch step in at bedtime once you stop
+touching your Mac. The volume fades out, and the Mac goes to sleep.
 
-I couldn't find a Mac sleep timer that worked the way I wanted. Maybe I just
-missed the right one. So I built a small menu bar app.
+The camera is optional and off until you turn it on. It checks for closed eyes,
+and the images never leave your Mac.
 
-Set a timer by hand and your Mac goes to sleep when it runs out. You don't
-need camera access. If you'd rather skip setting a timer each night, choose
-your bedtime and let the night watch start one when your Mac sits idle.
-While a show is playing, it can also check for closed eyes. That's optional,
-and the images stay on your Mac.
+```bash
+brew install --cask wiltodelta/tap/watch-me-sleep
+```
 
-I want to sleep better, without leaving my wife to take care of the laptop
-after I've fallen asleep.
-
-[**Install with Homebrew**](#install) · [**Download the ZIP**](https://github.com/wiltodelta/watch-me-sleep/releases/latest)
- · macOS 15+ · Apple silicon
+[**Download the ZIP**](https://github.com/wiltodelta/watch-me-sleep/releases/latest)
+ · free and open source · macOS 15+ · Apple silicon
  · [Website](https://wiltodelta.com/projects/watch-me-sleep/)
  · by [Victor Kuznetsov](https://wiltodelta.com/)
 
@@ -35,28 +31,20 @@ after I've fallen asleep.
 
 ### Let the night watch decide
 
-Choose your bedtime, then watch as usual. The night watch runs from **9 PM to
-8 AM** by default. You can set any start and end time, including a daytime
-schedule, or click **Watch Now for a Nap** to use it outside those hours.
+Choose your bedtime, then watch as usual. The night watch is on from **9 PM to
+8 AM** unless you change it, and **Watch Now for a Nap** starts it at any other
+time.
 
-When media keeps your Mac awake and you haven't touched it for five minutes,
-the optional camera takes a short look. Closed eyes start a **five-minute
-sleep timer**. A full check without evidence of wakefulness also starts one,
-including darkness or a hidden face, even if no face was seen earlier.
-If your eyes are open, it checks again later, even after hours without input. A timer started
-by the camera checks once more in its final minute, and open eyes cancel it.
+| You've stopped using the Mac and... | What happens |
+| --- | --- |
+| a film is on, and the camera sees closed eyes | The Mac sleeps in five minutes |
+| a film is on, and your eyes are open | It keeps playing, and the camera looks again later |
+| a film is on, and you don't use the camera | After two hours without input, it asks whether you're still watching and sleeps if nobody answers |
+| only a podcast or white noise is playing | Your choice: stop it once you're asleep, or keep it playing with the screen off |
+| nothing is playing | The Mac sleeps after 35 minutes without input |
+| another app is still working, such as a long export | Only the display turns off, and the work goes on |
 
-You can use the night watch without a camera. A quiet Mac gets a timer after
-20 minutes without input. With media playing and no usable camera, it asks
-whether you're still watching after two hours.
-
-For a podcast, audiobook or white noise, choose whether the sound should stop
-once you're asleep or keep playing with the screen off.
-
-Turning off the night watch, ending a nap or reaching the end of bedtime
-cancels its automatic timer.
-Choosing to keep sound playing cancels it when only sound is playing.
-Timers you set by hand keep running.
+Still awake? Touch the mouse or keyboard and the night watch cancels its timer.
 
 ### Or choose a time yourself
 
@@ -71,47 +59,59 @@ The countdown appears in the menu bar. Open the panel to add **5, 15, 30 or
   </picture>
 </p>
 
-## Before the Mac goes to sleep
+### One minute before sleep
 
-In the final minute, a small countdown appears on every display, including
-over full-screen video, while the volume fades out. A manual timer's warning
-offers **+30m** and **Sleep Now**. Volume returns when the Mac or its display
-wakes.
+A small countdown appears on every display, even over full-screen video, while
+the volume fades out. If you're still watching, move the mouse: a timer you set
+yourself waits another **30 minutes**. The volume comes back when the
+Mac or its display wakes.
 
-If you use the mouse or keyboard, a night watch timer cancels immediately.
-For a timer you set yourself, input during the final minute postpones sleep
-by **30 minutes** instead.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="screenshots/sleep-warning-dark.png">
+    <img src="screenshots/sleep-warning.png" alt="Final-minute warning: Going to sleep in 58 s, with +30m and Sleep Now buttons" width="344">
+  </picture>
+</p>
 
-If another process is keeping the Mac awake for work, the timer turns off
-only the display. The work keeps running, and the Mac can sleep normally
-once that process lets it.
+## Why I built it
 
-The [user guide](docs/usage.md#night-watch) covers the exact timing, unclear
-camera checks and other night watch decisions.
+I have a bad habit of falling asleep to TV shows on my laptop. The show keeps
+playing, and my wife ends up having to turn it off for me.
 
-## Install
+I couldn't find a Mac sleep timer that worked the way I wanted. Maybe I just
+missed the right one. So I built a small menu bar app.
 
-Requires **macOS 15 or later** and **Apple silicon**. Intel Macs are not
-supported. The interface follows your system's appearance, with Liquid Glass
-on macOS 26 and later.
+I want to sleep better, without leaving my wife to take care of the laptop
+after I've fallen asleep.
 
-Install with Homebrew from [my tap](https://github.com/wiltodelta/homebrew-tap).
+## Camera and privacy
 
-```bash
-brew install --cask wiltodelta/tap/watch-me-sleep
-```
+**Camera images stay on your Mac. Nothing is recorded or uploaded.**
+Frames are analyzed locally with Apple's Vision and Core Image frameworks.
+There are no accounts, analytics or telemetry. The app's network traffic is
+its Sparkle update check.
 
-Or [download the ZIP from the latest release](https://github.com/wiltodelta/watch-me-sleep/releases/latest),
-unzip it and move **Watch Me Sleep.app** to **Applications**.
+Automatic checks run only during bedtime or an active nap, and only while
+something is playing and you haven't touched the Mac for five minutes. The
+night watch never asks for camera permission during the night.
 
-Open **Watch Me Sleep**, click the moon in the menu bar, pick a duration
-and click **Start Timer**. To use the night watch, open **Settings…** and
-choose your bedtime. You can enable **Use the camera** there if you want
-closed-eye checks. Turn on **Launch at login** to have the app ready each night.
+Detection isn't perfect. A completed check that finds no sign you're awake
+also starts the five-minute timer, including in darkness or with your face
+hidden. The camera looks once more in the final minute, and open eyes or any
+input cancel it. The [eye-detection notes](docs/eye-detection.md) explain the
+method, measurements and limitations.
 
-Release builds are signed with a Developer ID and notarized by Apple.
-Updates use Sparkle: the app checks daily and installs a new version when
-you choose to. Automatic checks can be turned off in Settings.
+## Get started
+
+1. Install with the Homebrew command above, or unzip the
+   [latest release](https://github.com/wiltodelta/watch-me-sleep/releases/latest)
+   and move **Watch Me Sleep.app** to **Applications**.
+2. Open it and click the moon in the menu bar. Pick a duration and click
+   **Start Timer**. No permissions needed.
+3. For the night watch, open **Settings…** and choose your bedtime. Turn on
+   **Use the camera** if you want closed-eye checks, then use **Camera preview >
+   Show** to check the view from where you usually watch.
+4. Turn on **Launch at login** to have the app ready each night.
 
 <p align="center">
   <picture>
@@ -120,31 +120,24 @@ you choose to. Automatic checks can be turned off in Settings.
   </picture>
 </p>
 
-## Camera and privacy
+Requires **macOS 15 or later** and **Apple silicon**. Intel Macs are not
+supported. Releases are signed with a Developer ID and notarized by Apple.
+The app checks for updates daily and installs one when you choose to; you can
+turn the checks off in Settings.
 
-Camera checks are optional. Turn on **Use the camera** in Settings to grant
-access, then use **Camera preview > Show** to check the view from where you
-usually watch. The night watch never asks for permission during the night.
+## Help
 
-**Camera images stay on your Mac. Nothing is recorded or uploaded.**
-Frames are analyzed locally with Apple's Vision and Core Image frameworks.
-Automatic camera checks run only during bedtime or an active nap. The
-Settings preview runs only while you show it.
+See the [user guide](docs/usage.md) for the exact night watch timing, Settings,
+updates, troubleshooting and uninstalling. If the menu bar icon is hidden, open
+the app again from Finder or Spotlight to reach Settings.
 
-An incomplete or stalled camera check cannot start a camera timer. A completed
-check without evidence of wakefulness can, including darkness, a hidden face,
-or inconclusive eye readings. Open eyes in the final minute or input cancel
-it. Detection can still be imperfect; the
-[eye-detection notes](docs/eye-detection.md) explain the method, measurements
-and limitations.
-
-There are no accounts, analytics or telemetry. The app's network traffic is
-its Sparkle update check.
+To investigate an unexpected night watch decision, enable the optional
+[diagnostics journal](docs/diagnostics.md). It records signals and decisions
+without camera images.
 
 ## Build from source
 
-Use full **Xcode 26 or later** on **macOS 26 or later**. The app uses SwiftPM
-and Apple's frameworks, with Sparkle as its only external dependency.
+Use full **Xcode 26 or later** on **macOS 26 or later**.
 
 ```bash
 git clone https://github.com/wiltodelta/watch-me-sleep.git
@@ -153,33 +146,9 @@ cd watch-me-sleep
 open "Watch Me Sleep Dev.app"
 ```
 
-Local builds are named **Watch Me Sleep Dev**, with a separate
-development bundle identifier and settings.
-The build script signs with the team's Developer ID when available and
-otherwise uses an ad hoc signature.
-
-- `bash maintain.sh` runs SwiftLint with fixes and `swift test`; pass
-  `--release` (or `GATE_RELEASE=1`) to also build the signed `.app` bundle.
-  Install SwiftLint with `brew install swiftlint` first.
-- `./capture-screenshots.sh` regenerates both screenshot themes with the
-  camera off. It needs Accessibility and Screen Recording access and restores
-  the development settings afterward. Run it in a separate macOS VM; a physical
-  Mac is refused unless `--host` is explicitly selected for agreed host diagnostics.
-  See the [screenshot recipe](docs/screenshots.md).
-- [Build and release](docs/build-and-release.md) covers signing,
-  notarization, tag-driven releases and Sparkle packaging.
-- [UI architecture](docs/ui-architecture.md) describes the native menu bar
-  panel, Settings and warning windows.
-
-## Help
-
-See the [user guide](docs/usage.md) for Settings, updates, troubleshooting and
-uninstalling. If the menu bar icon is hidden, open the app again from Finder
-or Spotlight to reach Settings.
-
-To investigate an unexpected night watch decision, enable the optional
-[diagnostics journal](docs/diagnostics.md). It records signals and decisions
-without camera images.
+[Build and release](docs/build-and-release.md) covers the checks, signing and
+packaging, [UI architecture](docs/ui-architecture.md) the native panel and
+windows, and the [screenshot recipe](docs/screenshots.md) the pictures above.
 
 ## License
 

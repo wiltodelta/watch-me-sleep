@@ -115,7 +115,10 @@ case "capture":
                   let display = content.displays.first(where: { $0.frame.contains(target.frame) }) else {
                 fail("The target and backdrop must both be visible on one display.")
             }
-            let margin: CGFloat = 20
+            // The warning sits 12 points from the screen edge; never capture past it.
+            let edges = [target.frame.minX - display.frame.minX, display.frame.maxX - target.frame.maxX,
+                         target.frame.minY - display.frame.minY, display.frame.maxY - target.frame.maxY]
+            let margin = min(20, edges.min()!)
             let rect = target.frame.insetBy(dx: -margin, dy: -margin)
             let config = SCStreamConfiguration()
             config.sourceRect = rect.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)

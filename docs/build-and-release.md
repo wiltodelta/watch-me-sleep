@@ -1,5 +1,10 @@
 # Build and release
 
+The app uses SwiftPM and Apple's frameworks, with Sparkle as its only external
+dependency. `bash maintain.sh` runs SwiftLint with fixes and `swift test`; pass
+`--release` (or `GATE_RELEASE=1`) to also build the signed `.app` bundle.
+Install SwiftLint with `brew install swiftlint` first.
+
 ## Signing and notarization
 
 `create-app.sh` signs with the team's Developer ID Application identity when
@@ -25,7 +30,8 @@ tests, a temporary keychain with the Developer ID identity and the notarytool
 profile, `RELEASE=1 ./create-app.sh`, `./notarize.sh`, then the Sparkle
 `appcast.xml` (this release only, EdDSA-signed, with the tag body embedded as
 Markdown release notes), and the GitHub Release with the zip, the appcast, the
-tag's first line as its title and its body as the notes. CI refuses a
+tag's first line as its title and its body as the notes, followed by install
+instructions that only the GitHub page shows. CI refuses a
 lightweight tag, one without a body, and one that is not `vX.Y.Z` or not above
 every earlier tag: Sparkle offers only a higher version, so a lower number
 never reaches anybody on the newer release (3.6.1 after 3.7, fixed by 3.7.1).

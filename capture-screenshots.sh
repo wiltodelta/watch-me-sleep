@@ -51,12 +51,12 @@ cleanup() {
     stop_app || return 1
     if [ -n "$BACKDROP_PID" ]; then kill "$BACKDROP_PID" 2>/dev/null || true; wait "$BACKDROP_PID" 2>/dev/null || true; fi
     if $SAVED_DEFAULTS; then
+        # An import only adds keys, so clear what the capture wrote first.
+        defaults delete "$DOMAIN" 2>/dev/null || true
         if $HAD_DEFAULTS; then
             defaults import "$DOMAIN" "$WORK/defaults.plist"
             defaults export "$DOMAIN" "$WORK/restored.plist"
             helper verify-defaults "$WORK/defaults.plist" "$WORK/restored.plist"
-        else
-            defaults delete "$DOMAIN" 2>/dev/null || true
         fi
     fi
     rm -rf "$WORK"
@@ -87,12 +87,30 @@ open_panel() {
     done
     echo "The panel did not open." >&2; exit 1
 }
+capture_window() { # name width
+    local id
+    id=$(helper window "$PID" "$2")
+    [ -n "$id" ] || { echo "No $1 window." >&2; exit 1; }
+    helper capture "$id" "$BACKDROP_ID" "$WORK/$1$SUFFIX.png"
+}
 capture_panel() {
     open_panel
-    local id
-    id=$(helper window "$PID" 360)
-    [ -n "$id" ] || { echo "No panel window." >&2; exit 1; }
-    helper capture "$id" "$BACKDROP_ID" "$WORK/$1$SUFFIX.png"
+    capture_window "$1" 360
+}
+# Start the development app with a timer length in hours and open its panel.
+launch() {
+    local args=(-Timer.selectedHours "$1" "${ARGS[@]}")
+    helper preflight
+    open "$APP_DIR" --args "${args[@]}"
+    for _ in $(seq 1 30); do
+        PID=$(pgrep -f "^$EXECUTABLE" || true)
+        [ -n "$PID" ] && break
+        sleep 0.2
+    done
+    [ -n "$PID" ] || { echo "The development app did not start." >&2; exit 1; }
+    helper verify-args "$PID" "${args[@]}"
+    sleep 2
+    open_panel
 }
 
 for THEME in light dark; do
@@ -103,22 +121,12 @@ for THEME in light dark; do
     BACKDROP_PID=$!
     for _ in $(seq 1 30); do [ -s "$WORK/backdrop-id" ] && break; sleep 0.1; done
     BACKDROP_ID=$(cat "$WORK/backdrop-id")
-    ARGS=(-Timer.selectedHours 2 -NightWatch.enabled YES
+    ARGS=(-NightWatch.enabled YES
           -NightWatch.bedtimeStart 1260 -NightWatch.bedtimeEnd 480
           -AutoActivation.checksWithCamera NO -NightWatch.soundChoiceAsked YES
           -NightWatch.keepsSoundPlaying NO -Screenshot.appearance "$THEME"
           -AppleLanguages '(en)' -AppleLocale en_US)
-    helper preflight
-    open "$APP_DIR" --args "${ARGS[@]}"
-    for _ in $(seq 1 30); do
-        PID=$(pgrep -f "^$EXECUTABLE" || true)
-        [ -n "$PID" ] && break
-        sleep 0.2
-    done
-    [ -n "$PID" ] || { echo "The development app did not start." >&2; exit 1; }
-    helper verify-args "$PID" "${ARGS[@]}"
-    sleep 2
-    open_panel
+    launch 2
     # Verify that the requested idle state was reached before starting a timer.
     grep -q 'Night watch' <<<"$(ax 'get help of menu bar item 1 of menu bar 2')" || exit 1
     capture_panel manual-timer
@@ -132,14 +140,23 @@ for THEME in light dark; do
     control openSettings
     ax 'set frontmost to true' >/dev/null
     sleep 1
-    SETTINGS_ID=$(helper window "$PID" 500)
-    [ -n "$SETTINGS_ID" ] || { echo "Settings did not open." >&2; exit 1; }
-    helper capture "$SETTINGS_ID" "$BACKDROP_ID" "$WORK/settings$SUFFIX.png"
+    capture_window settings 500
+    stop_app
+    # The final minute's warning, from a 72-second timer. The app quits right
+    # after the capture, long before the timer would put the Mac to sleep.
+    launch 0.02
+    control startTimer
+    for _ in $(seq 1 60); do
+        [ -n "$(helper window "$PID" 320)" ] && break
+        sleep 0.5
+    done
+    sleep 1
+    capture_window sleep-warning 320
     stop_app
     kill "$BACKDROP_PID"; wait "$BACKDROP_PID" 2>/dev/null || true; BACKDROP_PID=""
     rm "$WORK/backdrop-id"
     # Publish a complete theme only after every state was captured successfully.
-    for NAME in manual-timer active-manual-timer settings; do
+    for NAME in manual-timer active-manual-timer settings sleep-warning; do
         cp "$WORK/$NAME$SUFFIX.png" "screenshots/$NAME$SUFFIX.png"
     done
 done
